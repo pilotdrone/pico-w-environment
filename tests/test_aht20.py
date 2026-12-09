@@ -53,7 +53,7 @@ class AHT20Tests(unittest.TestCase):
         self.assertAlmostEqual(humidity, 50.0, places=2)
         self.assertEqual(
             [write[1] for write in i2c.writes],
-            [b"\xBE\x08\x00", b"\xAC\x33\x00"],
+            [b"\x71", b"\xBE\x08\x00", b"\x71", b"\xAC\x33\x00"],
         )
 
     def test_missing_sensor_is_reported_without_crashing(self):

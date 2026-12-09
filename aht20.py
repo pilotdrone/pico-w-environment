@@ -50,15 +50,17 @@ class AHT20:
         self.last_error = None
         self.initialize()
 
-    def _read_status(self):
+    def _read_status(self, issue_command=False):
+        if issue_command:
+            self.i2c.writeto(self.address, bytes([self.STATUS_COMMAND]))
         data = self.i2c.readfrom(self.address, 1)
         if data is None or len(data) != 1:
             raise AHT20Error("AHT20 returned an invalid status response")
         return data[0]
 
-    def _wait_ready(self, timeout_ms=READY_TIMEOUT_MS):
+    def _wait_ready(self, timeout_ms=READY_TIMEOUT_MS, issue_command=False):
         start = _ticks_ms()
-        status = self._read_status()
+        status = self._read_status(issue_command=issue_command)
         while status & self.STATUS_BUSY:
             if _ticks_diff(_ticks_ms(), start) >= timeout_ms:
                 raise AHT20Error("AHT20 remained busy past the timeout")
@@ -73,11 +75,11 @@ class AHT20:
         try:
             # The datasheet specifies a power-on delay before status access.
             _sleep_ms(40)
-            status = self._wait_ready()
+            status = self._wait_ready(issue_command=True)
             if not status & self.STATUS_CALIBRATED:
                 self.i2c.writeto(self.address, self.INITIALIZE_COMMAND)
                 _sleep_ms(10)
-                status = self._wait_ready()
+                status = self._wait_ready(issue_command=True)
                 if not status & self.STATUS_CALIBRATED:
                     raise AHT20Error("AHT20 calibration did not complete")
             self.initialized = True
