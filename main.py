@@ -67,6 +67,26 @@ class FaultTracker:
         }
 
 
+def read_pms_with_retry(pm, watchdog, timeout_ms=1500, poll_interval_ms=50):
+    """Wait briefly for an active-mode PMS5003 frame.
+
+    ``PMSensor.read`` is intentionally nonblocking.  The standalone REPL
+    test naturally calls it again when the sensor has produced a frame, but
+    the application previously made only one call per two-second loop and
+    counted an empty or partial UART buffer as a sensor fault.  Retry within a
+    bounded window so the watchdog remains fed without changing the driver.
+    """
+    started = _ticks_ms()
+    while True:
+        reading = pm.read()
+        if reading is not None:
+            return reading
+        watchdog.feed()
+        if _ticks_diff(_ticks_ms(), started) >= timeout_ms:
+            return None
+        _sleep_ms(poll_interval_ms)
+
+
 def repl_grace_period(led, seconds):
     """Give the user a predictable REPL window before firmware starts."""
     deadline = _ticks_ms() + int(seconds * 1000)
@@ -151,7 +171,7 @@ def run():
         aht_ok = temperature is not None and humidity is not None
         faults.record("aht20", aht_ok)
 
-        particulate = pm.read()
+        particulate = read_pms_with_retry(pm, watchdog)
         pm_ok = particulate is not None
         faults.record("pm25", pm_ok)
 
