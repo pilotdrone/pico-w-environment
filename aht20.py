@@ -39,6 +39,7 @@ class AHT20:
     MEASURE_COMMAND = b"\xAC\x33\x00"
     STATUS_BUSY = 0x80
     STATUS_CALIBRATED = 0x08
+    POWER_ON_DELAY_MS = 100
     MEASURE_DELAY_MS = 80
     READY_TIMEOUT_MS = 120
 
@@ -73,8 +74,8 @@ class AHT20:
         self.initialized = False
         self.calibrated = False
         try:
-            # The datasheet specifies a power-on delay before status access.
-            _sleep_ms(40)
+            # Use the conservative power-on delay from the current datasheet.
+            _sleep_ms(self.POWER_ON_DELAY_MS)
             status = self._wait_ready(issue_command=True)
             if not status & self.STATUS_CALIBRATED:
                 self.i2c.writeto(self.address, self.INITIALIZE_COMMAND)

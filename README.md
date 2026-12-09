@@ -20,7 +20,8 @@ Assistant MQTT discovery and state messages over local Wi-Fi.
 
 The AHT20 I²C address is `0x38`. The PMS5003 is expected to emit standard
 32-byte frames at 9600 baud. Do not connect a 5 V UART signal directly to the
-Pico W.
+Pico W. The firmware waits 100 ms after AHT20 power-on and at least 80 ms after
+each measurement trigger, matching the conservative manufacturer timing.
 
 ## Configuration
 
@@ -48,10 +49,13 @@ availability topic and an MQTT last-will message.
 ## Deployment
 
 Install a current MicroPython build for the Pico W and connect with Thonny,
-`mpremote`, or another MicroPython tool. Upload the application files and
-reset the board. During the eight-second LED grace window, interrupt execution
-to use the REPL. The watchdog starts only after that window and is fed during
-normal operation and Wi-Fi connection polling.
+`mpremote`, or another MicroPython tool. Install the MQTT dependency on the
+board before first boot, for example with `mpremote mip install umqtt.simple`,
+then upload `boot.py`, `config.py`, `secrets.py`, `aht20.py`, `pms.py`,
+`homeassistant_mqtt.py`, and `main.py` from the deployment branch. Reset the
+board after copying the files. During the eight-second LED grace window,
+interrupt execution to use the REPL. The watchdog starts only after that
+window and is fed during normal operation and Wi-Fi connection polling.
 
 This repository's development changes are intended to be reviewed before
 deployment. The development branch does not automatically update `main` and

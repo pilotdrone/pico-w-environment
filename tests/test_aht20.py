@@ -40,6 +40,13 @@ class FakeI2C:
         raise AssertionError("unexpected read length")
 
 
+class AlwaysBusyI2C(FakeI2C):
+    def readfrom(self, address, length):
+        if length == 1:
+            return b"\x80"
+        return super().readfrom(address, length)
+
+
 class AHT20Tests(unittest.TestCase):
     def test_initializes_calibrates_triggers_and_converts(self):
         # Initial status is ready but not calibrated, followed by a calibrated
@@ -76,6 +83,12 @@ class AHT20Tests(unittest.TestCase):
 
         self.assertEqual(sensor.read(), (None, None))
         self.assertIn("temperature", str(sensor.last_error))
+
+    def test_busy_sensor_times_out(self):
+        sensor = AHT20(AlwaysBusyI2C())
+
+        self.assertEqual(sensor.read(), (None, None))
+        self.assertIn("busy", str(sensor.last_error))
 
 
 if __name__ == "__main__":

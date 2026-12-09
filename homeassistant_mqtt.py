@@ -88,6 +88,11 @@ class HomeAssistantMqtt:
             return True
         except Exception as exc:
             self.last_error = str(exc)
+            if self.client:
+                try:
+                    self.client.disconnect()
+                except Exception:
+                    pass
             self.connected = False
             self.client = None
             return False
@@ -113,13 +118,13 @@ class HomeAssistantMqtt:
             "model": "Raspberry Pi Pico W",
         }
         sensors = (
-            ("temperature", "Temperature", "temperature", "°C", "temperature"),
-            ("humidity", "Humidity", "humidity", "%", "humidity"),
-            ("pm1_0", "PM1.0", "pm1_0", "µg/m³", "pm1"),
-            ("pm2_5", "PM2.5", "pm2_5", "µg/m³", "pm25"),
-            ("pm10", "PM10", "pm10", "µg/m³", "pm10"),
+            ("temperature", "Temperature", "°C", "temperature"),
+            ("humidity", "Humidity", "%", "humidity"),
+            ("pm1_0", "PM1.0", "µg/m³", "pm1"),
+            ("pm2_5", "PM2.5", "µg/m³", "pm25"),
+            ("pm10", "PM10", "µg/m³", "pm10"),
         )
-        for key, name, unit_key, unit, device_class in sensors:
+        for key, name, unit, device_class in sensors:
             payload = {
                 "name": name,
                 "unique_id": self.config.MQTT_CLIENT_ID + "_" + key,
