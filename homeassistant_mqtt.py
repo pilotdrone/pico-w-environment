@@ -27,6 +27,15 @@ def _ticks_diff(left, right):
     return left - right
 
 
+def _mqtt_bytes(value):
+    """Encode a value for umqtt.simple's byte-oriented wire methods."""
+    if isinstance(value, bytes):
+        return value
+    if isinstance(value, bytearray):
+        return bytes(value)
+    return str(value).encode("utf-8")
+
+
 class HomeAssistantMqtt:
     """Connect only when locally supplied Wi-Fi and broker settings exist."""
 
@@ -79,7 +88,9 @@ class HomeAssistantMqtt:
             )
             availability = self._topic("availability")
             if hasattr(self.client, "set_last_will"):
-                self.client.set_last_will(availability, "offline", retain=True)
+                self.client.set_last_will(
+                    _mqtt_bytes(availability), _mqtt_bytes("offline"), retain=True
+                )
             self.client.connect()
             self.connected = True
             self._publish_discovery()
@@ -103,9 +114,9 @@ class HomeAssistantMqtt:
     def _publish(self, topic, payload, retain=False):
         if not self.client:
             return False
-        if not isinstance(payload, str):
+        if not isinstance(payload, (str, bytes, bytearray)):
             payload = json.dumps(payload)
-        self.client.publish(topic, payload, retain=retain)
+        self.client.publish(_mqtt_bytes(topic), _mqtt_bytes(payload), retain=retain)
         return True
 
     def _publish_discovery(self):

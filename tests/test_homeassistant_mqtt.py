@@ -61,13 +61,17 @@ class FakeMQTT:
         self.disconnected = False
 
     def set_last_will(self, topic, message, retain=False):
+        if not isinstance(topic, bytes) or not isinstance(message, bytes):
+            raise TypeError("umqtt.simple wire values must be bytes")
         self.last_will = (topic, message, retain)
 
     def connect(self):
         self.connected = True
 
     def publish(self, topic, message, retain=False):
-        if self.fail_state and topic.endswith("/state"):
+        if not isinstance(topic, bytes) or not isinstance(message, bytes):
+            raise TypeError("umqtt.simple wire values must be bytes")
+        if self.fail_state and topic.endswith(b"/state"):
             raise OSError("broker disconnected")
         self.published.append((topic, message, retain))
 
@@ -92,10 +96,17 @@ class MQTTIntegrationTests(unittest.TestCase):
         self.assertTrue(mqtt.publish_reading(22.5, 45.25, {"pm1_0": 1, "pm2_5": 2, "pm10": 3}))
         self.assertEqual(len(clients), 1)
         topics = [entry[0] for entry in clients[0].published]
-        self.assertEqual(sum(topic.endswith("/config") for topic in topics), 5)
-        state = next(entry for entry in clients[0].published if entry[0].endswith("/state"))
+        self.assertTrue(all(isinstance(entry[0], bytes) and isinstance(entry[1], bytes)
+                            for entry in clients[0].published))
+        self.assertEqual(sum(topic.endswith(b"/config") for topic in topics), 5)
+        state = next(entry for entry in clients[0].published if entry[0].endswith(b"/state"))
         self.assertEqual(json.loads(state[1])["pm2_5"], 2)
-        self.assertEqual(clients[0].last_will[1], "offline")
+        self.assertEqual(clients[0].last_will[1], b"offline")
+        self.assertEqual("µg/m³", json.loads(next(
+            entry[1].decode("utf-8")
+            for entry in clients[0].published
+            if entry[0].endswith(b"/pm2_5/config")
+        ))["unit_of_measurement"])
 
     def test_publish_failure_marks_connection_down_and_reconnects(self):
         wlan = FakeWLAN()
