@@ -82,6 +82,27 @@ class PMSTests(unittest.TestCase):
         self.assertEqual(sensor.read()["pm10"], 4)
         self.assertEqual(sensor.diagnostics()["buffered_bytes"], 0)
 
+    def test_valid_frame_survives_a_256_byte_uart_burst(self):
+        frame = bytes(
+            [
+                0x42, 0x4D, 0x00, 0x1C,
+                0x00, 0x01, 0x00, 0x01, 0x00, 0x01,
+                0x00, 0x01, 0x00, 0x01, 0x00, 0x01,
+                0x01, 0x20, 0x00, 0x4E, 0x00, 0x10,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x97, 0x00, 0x01, 0xC7,
+            ]
+        )
+        burst = b"\x00" * 96 + frame + b"\x00" * (256 - 96 - len(frame))
+        sensor = PMSensor(FakeUART(burst))
+
+        reading = sensor.read()
+
+        self.assertEqual(reading["pm1_0"], 1)
+        self.assertEqual(reading["pm2_5"], 1)
+        self.assertEqual(reading["pm10"], 1)
+        self.assertEqual(sensor.diagnostics()["buffered_bytes"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

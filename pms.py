@@ -21,10 +21,6 @@ class PMSensor:
         data = self.uart.read(available)
         if data:
             self._buffer += bytes(data)
-            # Keep enough data to retain a possible header at the end while
-            # preventing a disconnected sensor from growing memory forever.
-            if len(self._buffer) > self.FRAME_SIZE * 4:
-                self._buffer = self._buffer[-self.FRAME_SIZE * 2:]
 
     @staticmethod
     def _u16(frame, index):
@@ -72,7 +68,16 @@ class PMSensor:
         """
         try:
             self._fill_buffer()
-            frame = self._next_frame()
+            # Drain every complete frame currently buffered.  This prevents a
+            # full 256-byte UART burst from becoming a backlog while ensuring
+            # synchronization sees the entire burst before any bytes are
+            # discarded.  Return the newest valid frame in the burst.
+            frame = None
+            while True:
+                candidate = self._next_frame()
+                if candidate is None:
+                    break
+                frame = candidate
             if frame is None:
                 return None
             self.last_error = None
