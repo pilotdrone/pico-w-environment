@@ -1,9 +1,10 @@
-# =========================
-# boot.py — minimal init
-# =========================
+"""Minimal boot-time LED initialization."""
+
 from machine import Pin
+
 import config
 
-# External LED setup
+
 led = Pin(config.LED_PIN, Pin.OUT)
 led.off()
+
