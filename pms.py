@@ -8,7 +8,10 @@ class PMSensor:
 
     def __init__(self, uart):
         self.uart = uart
-        self._buffer = bytearray()
+        # MicroPython 1.27 on RP2040 does not implement bytearray.clear(),
+        # slice deletion, or item deletion.  Immutable bytes plus slicing is
+        # supported and is sufficient for this small streaming buffer.
+        self._buffer = b""
         self.last_error = None
 
     def _fill_buffer(self):
@@ -17,11 +20,11 @@ class PMSensor:
             return
         data = self.uart.read(available)
         if data:
-            self._buffer.extend(data)
+            self._buffer += bytes(data)
             # Keep enough data to retain a possible header at the end while
             # preventing a disconnected sensor from growing memory forever.
             if len(self._buffer) > self.FRAME_SIZE * 4:
-                del self._buffer[:-self.FRAME_SIZE * 2]
+                self._buffer = self._buffer[-self.FRAME_SIZE * 2:]
 
     @staticmethod
     def _u16(frame, index):
@@ -32,28 +35,28 @@ class PMSensor:
             header_index = self._buffer.find(self.HEADER)
             if header_index < 0:
                 if self._buffer[-1:] == self.HEADER[:1]:
-                    self._buffer[:] = self._buffer[-1:]
+                    self._buffer = self._buffer[-1:]
                 else:
-                    self._buffer.clear()
+                    self._buffer = b""
                 self.last_error = "header_not_found"
                 return None
 
             if header_index:
-                del self._buffer[:header_index]
+                self._buffer = self._buffer[header_index:]
             if len(self._buffer) < 4:
                 return None
 
             frame_length = (self._buffer[2] << 8) | self._buffer[3]
             if frame_length != self.FRAME_LENGTH_FIELD:
                 self.last_error = "invalid_frame_length"
-                del self._buffer[0]
+                self._buffer = self._buffer[1:]
                 continue
 
             if len(self._buffer) < self.FRAME_SIZE:
                 return None
 
-            frame = bytes(self._buffer[:self.FRAME_SIZE])
-            del self._buffer[:self.FRAME_SIZE]
+            frame = self._buffer[:self.FRAME_SIZE]
+            self._buffer = self._buffer[self.FRAME_SIZE:]
             expected = (frame[30] << 8) | frame[31]
             actual = sum(frame[:30]) & 0xFFFF
             if actual != expected:
